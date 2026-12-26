@@ -17,11 +17,11 @@ PANEL_INCHES = 7.0
 DPI = 90
 
 VIEWS = {
-    "above, from -X -Y": (42, -115),
-    "above, from +X -Y": (25, -60),
+    "above, from -X -Y": (60, -115),
+    "above, from +X -Y": (60, -65),
     "top": (90, -90),
     "from -Y": (0, -90),
-    "below, from +X -Y": (-35, -60),
+    "below, from +X -Y": (-50, -75),
 }
 
 
