@@ -58,15 +58,17 @@ TAB_BEND_X = (
     RADIATOR_HOLE_X - EstimatedFromAquaComputerProductPhoto.RADIATOR_HOLE_TO_BEND
 )
 BRIDGE_BEND_X = TAB_BEND_X - BRIDGE_RISE / math.tan(BEND_ANGLE)
-BEND_TOP_SHIFT = SHEET_THICKNESS * math.tan(BEND_ANGLE / 2)
-OUTER_BEND_REACH_ALONG_LEG_X = (
-    OUTER_BEND_RADIUS * math.tan(BEND_ANGLE / 2) * math.cos(BEND_ANGLE)
+
+OUTER_BEND_TANGENT = OUTER_BEND_RADIUS * math.tan(BEND_ANGLE / 2)
+INNER_BEND_TANGENT = BEND_INNER_RADIUS * math.tan(BEND_ANGLE / 2)
+TAB_FLAT_START_X = TAB_BEND_X + OUTER_BEND_TANGENT
+BRIDGE_FLAT_END_X = BRIDGE_BEND_X - INNER_BEND_TANGENT
+LEG_FLAT_LENGTH = (
+    BRIDGE_RISE / math.sin(BEND_ANGLE) - OUTER_BEND_TANGENT - INNER_BEND_TANGENT
 )
-LEG_SKEW_LOW_X = TAB_BEND_X - OUTER_BEND_REACH_ALONG_LEG_X - BEND_TO_LEG_CORNER
-LEG_SKEW_HIGH_X = (
-    BRIDGE_BEND_X + BEND_TOP_SHIFT + OUTER_BEND_REACH_ALONG_LEG_X + BEND_TO_LEG_CORNER
-)
-TRIM_ALLOWANCE = 1.0
+
+Y_AXIS = cq.Vector(0, 1, 0)
+UP = cq.Vector(0, 0, 1)
 
 
 def z_hole(
@@ -84,40 +86,30 @@ def vertex_at(wire: cq.Wire, point: cq.Vector) -> cq.Vertex:
     return min(wire.Vertices(), key=lambda v: (v.Center() - point).Length)
 
 
-def mirrored(points: list[tuple[float, float]]) -> list[tuple[float, float]]:
-    return [(-x, z) for x, z in reversed(points)]
+def flat(
+    outline: list[cq.Vector], rounded_corners: list[cq.Vector], normal: cq.Vector
+) -> cq.Solid:
+    wire = cq.Wire.makePolygon(outline, close=True)
+    for corner in rounded_corners:
+        wire = wire.fillet2D(LEG_CORNER_RADIUS, [vertex_at(wire, corner)])
+    return cq.Solid.extrudeLinear(cq.Face.makeFromWires(wire), normal * SHEET_THICKNESS)
 
 
-def side_profile() -> cq.Wire:
-    t = SHEET_THICKNESS
-    end_x = HALF_LENGTH + TRIM_ALLOWANCE
-    tab_bend_underside = (TAB_BEND_X, 0.0)
-    bridge_bend_underside = (BRIDGE_BEND_X, BRIDGE_RISE)
-    tab_bend_top = (TAB_BEND_X + BEND_TOP_SHIFT, t)
-    bridge_bend_top = (BRIDGE_BEND_X + BEND_TOP_SHIFT, BRIDGE_RISE + t)
-    underside = [bridge_bend_underside, tab_bend_underside, (end_x, 0.0)]
-    top = [(end_x, t), tab_bend_top, bridge_bend_top]
-    outline = mirrored(underside) + underside + top + mirrored(top)
-    wire = cq.Wire.makePolygon([cq.Vector(x, 0, z) for x, z in outline], close=True)
-    for radius, corners in (
-        (OUTER_BEND_RADIUS, (tab_bend_underside, bridge_bend_top)),
-        (BEND_INNER_RADIUS, (tab_bend_top, bridge_bend_underside)),
-    ):
-        for x, z in corners:
-            for x_sign in (1, -1):
-                corner = cq.Vector(x_sign * x, 0, z)
-                wire = wire.fillet2D(radius, [vertex_at(wire, corner)])
-    return wire
-
-
-def bent_strip() -> cq.Workplane:
-    face = cq.Face.makeFromWires(side_profile())
-    low_y = -WIDTH / 2 - TRIM_ALLOWANCE
-    high_y = RING_HOLE_OFFSET_Y + WIDTH / 2 + TRIM_ALLOWANCE
-    strip = cq.Solid.extrudeLinear(face, cq.Vector(0, high_y - low_y, 0)).translate(
-        cq.Vector(0, low_y, 0)
+def bend(flat_end_x: float, underside_z: float, y: float, axis_z: float) -> cq.Solid:
+    half_width = WIDTH / 2
+    cross_section = cq.Wire.makePolygon(
+        [
+            cq.Vector(flat_end_x, y - half_width, underside_z),
+            cq.Vector(flat_end_x, y + half_width, underside_z),
+            cq.Vector(flat_end_x, y + half_width, underside_z + SHEET_THICKNESS),
+            cq.Vector(flat_end_x, y - half_width, underside_z + SHEET_THICKNESS),
+        ],
+        close=True,
     )
-    return cq.Workplane("XY").newObject([strip])
+    axis_start = cq.Vector(flat_end_x, 0, axis_z)
+    return cq.Solid.revolve(
+        cross_section, [], math.degrees(BEND_ANGLE), axis_start, axis_start + Y_AXIS
+    )
 
 
 def chamfered_end(end: float) -> list[tuple[float, float]]:
@@ -130,26 +122,77 @@ def chamfered_end(end: float) -> list[tuple[float, float]]:
     ]
 
 
-def plan_outline() -> cq.Workplane:
+def tab() -> cq.Solid:
     half_width = WIDTH / 2
-    leg_corners = [
-        (LEG_SKEW_HIGH_X, RING_HOLE_OFFSET_Y + half_width),
-        (LEG_SKEW_LOW_X, half_width),
-        (LEG_SKEW_LOW_X, -half_width),
-        (LEG_SKEW_HIGH_X, RING_HOLE_OFFSET_Y - half_width),
+    outline = (
+        [(TAB_FLAT_START_X, half_width)]
+        + chamfered_end(HALF_LENGTH)
+        + [(TAB_FLAT_START_X, -half_width)]
+    )
+    return flat([cq.Vector(x, y, 0) for x, y in outline], [], UP)
+
+
+def leg() -> cq.Solid:
+    half_width = WIDTH / 2
+    start = cq.Vector(
+        TAB_FLAT_START_X - OUTER_BEND_RADIUS * math.sin(BEND_ANGLE),
+        0,
+        OUTER_BEND_RADIUS * (1 - math.cos(BEND_ANGLE)),
+    )
+    along = cq.Vector(-math.cos(BEND_ANGLE), 0, math.sin(BEND_ANGLE))
+    normal = cq.Vector(math.sin(BEND_ANGLE), 0, math.cos(BEND_ANGLE))
+    skew_start = BEND_TO_LEG_CORNER
+    skew_end = LEG_FLAT_LENGTH - BEND_TO_LEG_CORNER
+    corners = [
+        (skew_start, -half_width),
+        (skew_end, RING_HOLE_OFFSET_Y - half_width),
+        (skew_end, RING_HOLE_OFFSET_Y + half_width),
+        (skew_start, half_width),
     ]
-    plus_x_half = leg_corners[:2] + chamfered_end(HALF_LENGTH) + leg_corners[2:]
-    outline = plus_x_half + [(-x, y) for x, y in reversed(plus_x_half)]
-    wire = cq.Wire.makePolygon([cq.Vector(x, y, 0) for x, y in outline], close=True)
-    for x, y in leg_corners:
-        for x_sign in (1, -1):
-            corner = cq.Vector(x_sign * x, y, 0)
-            wire = wire.fillet2D(LEG_CORNER_RADIUS, [vertex_at(wire, corner)])
-    height = BRIDGE_RISE + SHEET_THICKNESS + 2 * TRIM_ALLOWANCE
-    plan = cq.Solid.extrudeLinear(
-        cq.Face.makeFromWires(wire), cq.Vector(0, 0, height)
-    ).translate(cq.Vector(0, 0, -TRIM_ALLOWANCE))
-    return cq.Workplane("XY").newObject([plan])
+    outline = (
+        [(0.0, -half_width)]
+        + corners[:2]
+        + [
+            (LEG_FLAT_LENGTH, RING_HOLE_OFFSET_Y - half_width),
+            (LEG_FLAT_LENGTH, RING_HOLE_OFFSET_Y + half_width),
+        ]
+        + corners[2:]
+        + [(0.0, half_width)]
+    )
+    return flat(
+        [start + along * distance + Y_AXIS * y for distance, y in outline],
+        [start + along * distance + Y_AXIS * y for distance, y in corners],
+        normal,
+    )
+
+
+def bridge() -> cq.Solid:
+    low_y = RING_HOLE_OFFSET_Y - WIDTH / 2
+    high_y = RING_HOLE_OFFSET_Y + WIDTH / 2
+    outline = [
+        (BRIDGE_FLAT_END_X, low_y),
+        (BRIDGE_FLAT_END_X, high_y),
+        (-BRIDGE_FLAT_END_X, high_y),
+        (-BRIDGE_FLAT_END_X, low_y),
+    ]
+    return flat([cq.Vector(x, y, BRIDGE_RISE) for x, y in outline], [], UP)
+
+
+def plus_x_side() -> cq.Workplane:
+    tab_bend = bend(TAB_FLAT_START_X, 0.0, 0.0, OUTER_BEND_RADIUS)
+    bridge_bend = bend(
+        BRIDGE_FLAT_END_X,
+        BRIDGE_RISE,
+        RING_HOLE_OFFSET_Y,
+        BRIDGE_RISE - BEND_INNER_RADIUS,
+    )
+    return (
+        cq.Workplane("XY")
+        .newObject([tab()])
+        .union(tab_bend)
+        .union(leg())
+        .union(bridge_bend)
+    )
 
 
 def ultitube_fixation_ring_mounting_bracket() -> cq.Shape:
@@ -157,9 +200,17 @@ def ultitube_fixation_ring_mounting_bracket() -> cq.Shape:
 
     The two tabs carry clearance holes on the 140 mm fan mounting hole spacing, and the bridge, which runs parallel to the row of radiator holes on its +Y side, carries the hole for the screw of the fixation ring.
     The legs between the tabs and the bridge are skewed in their own planes, so that all four bend lines are parallel to the Y axis.
+    Every cut edge is square to the face of the sheet, as on a part that is cut flat and then bent.
     The underside of the tabs is z = 0, and the radiator holes are on the X axis at equal distances from the origin.
     """
-    body = bent_strip().intersect(plan_outline())
+    side = plus_x_side()
+    body = (
+        cq.Workplane("XY")
+        .newObject([bridge()])
+        .union(side)
+        .union(side.mirror("YZ"))
+        .clean()
+    )
     for x in (-RADIATOR_HOLE_X, RADIATOR_HOLE_X):
         body = body.cut(z_hole(RADIATOR_HOLE_DIAMETER, x, 0, 0, SHEET_THICKNESS))
     body = body.cut(
