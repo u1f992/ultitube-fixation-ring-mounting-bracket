@@ -1,6 +1,6 @@
 # ultitube-fixation-ring-mounting-bracket
 
-A bracket that mounts the [Aqua Computer fixation ring for ULTITUBE reservoirs](https://shop.aquacomputer.de/Water-Cooling/Reservoirs-Accessories/Accessories-for-ULTITUBE/Fixation-ring-for-ULTITUBE-reservoirs::3857.html) to a 140 mm fan mounting position, modelled on the [Aqua Computer mounting bracket 140 mm fan mount for ULTITUBE fixation ring](https://shop.aquacomputer.de/Water-Cooling/Reservoirs-Accessories/Accessories-for-ULTITUBE/Mounting-bracket-140-mm-fan-mount-for-ULTITUBE-fixation-ring::4260.html).
+A bracket that mounts the [Aqua Computer fixation ring for ULTITUBE reservoirs](https://shop.aquacomputer.de/Water-Cooling/Reservoirs-Accessories/Accessories-for-ULTITUBE/Fixation-ring-for-ULTITUBE-reservoirs::3857.html) to a 140 mm fan mounting position, 29 mm above the mounting face, 37 mm beside the row of fan mounting holes and 25 mm from the middle of that row.
 
 ```shellsession
 $ uv run ultitube-fixation-ring-mounting-bracket out
@@ -8,9 +8,9 @@ $ uv run ultitube-fixation-ring-mounting-bracket out
 
 ![ultitube_fixation_ring_mounting_bracket.png](ultitube_fixation_ring_mounting_bracket.png)
 
-The tabs are fastened to two fan mounting holes of the radiator through the 4 mm holes, and the fixation ring is fastened to the bridge through the 3 mm hole.
+The tabs are fastened to two fan mounting holes of the radiator through the 4 mm holes, and the fixation ring is fastened to the bridge through the 3 mm hole. The four bends are parallel to each other, and the legs between them are skewed to reach the bridge.
 
-The sheet thickness, the width, the overall height, the hole diameters and the distance from the radiator holes to the ends are measured on the Aqua Computer bracket. The bend angle, the position of the bends and the chamfers of the ends are estimated from its product photo.
+The sheet thickness, the strip width, the hole diameters and the distance from the radiator holes to the ends follow measurements of the [Aqua Computer mounting bracket 140 mm fan mount for ULTITUBE fixation ring](https://shop.aquacomputer.de/Water-Cooling/Reservoirs-Accessories/Accessories-for-ULTITUBE/Mounting-bracket-140-mm-fan-mount-for-ULTITUBE-fixation-ring::4260.html). The distance from the radiator holes to the bends and the chamfers of the ends are estimated from its product photo.
 
 ## Development
 

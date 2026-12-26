@@ -3,18 +3,16 @@ import math
 import cadquery as cq
 
 
-class MeasuredOnPurchasedBracket:
+class MeasuredOnAquaComputerBracket:
     SHEET_THICKNESS = 1.5
     WIDTH = 13.0
-    OVERALL_HEIGHT = 11.0
     RADIATOR_HOLE_DIAMETER = 4.0
     RADIATOR_HOLE_EDGE_TO_END = 5.5
     RING_HOLE_DIAMETER = 3.0
 
 
-class EstimatedFromProductPhoto:
+class EstimatedFromAquaComputerProductPhoto:
     RADIATOR_HOLE_TO_BEND = 5.0
-    BEND_ANGLE_DEGREES = 45.0
     END_CHAMFER_ALONG_LENGTH = 5.5
     END_CHAMFER_ACROSS_WIDTH = 2.5
 
@@ -27,28 +25,47 @@ class JlccncBendingOuterRadius:
     THICKNESS_1_5 = 2.75
 
 
-SHEET_THICKNESS = MeasuredOnPurchasedBracket.SHEET_THICKNESS
-WIDTH = MeasuredOnPurchasedBracket.WIDTH
+SHEET_THICKNESS = MeasuredOnAquaComputerBracket.SHEET_THICKNESS
+WIDTH = MeasuredOnAquaComputerBracket.WIDTH
 OUTER_BEND_RADIUS = JlccncBendingOuterRadius.THICKNESS_1_5
 BEND_INNER_RADIUS = OUTER_BEND_RADIUS - SHEET_THICKNESS
-BEND_ANGLE = math.radians(EstimatedFromProductPhoto.BEND_ANGLE_DEGREES)
+
+OVERALL_HEIGHT = 29.0
+BEND_ANGLE = math.radians(55.0)
+RING_HOLE_OFFSET_X = -25.0
+RING_HOLE_OFFSET_Y = 37.0
+BEND_TO_LEG_CORNER = 1.5
+LEG_CORNER_RADIUS = 1.5
 
 RADIATOR_HOLE_PITCH = FanMountingHoleSpacing.SIZE_140
-RADIATOR_HOLE_DIAMETER = MeasuredOnPurchasedBracket.RADIATOR_HOLE_DIAMETER
-RING_HOLE_DIAMETER = MeasuredOnPurchasedBracket.RING_HOLE_DIAMETER
-BRIDGE_RISE = MeasuredOnPurchasedBracket.OVERALL_HEIGHT - SHEET_THICKNESS
+RADIATOR_HOLE_DIAMETER = MeasuredOnAquaComputerBracket.RADIATOR_HOLE_DIAMETER
+RING_HOLE_DIAMETER = MeasuredOnAquaComputerBracket.RING_HOLE_DIAMETER
+BRIDGE_RISE = OVERALL_HEIGHT - SHEET_THICKNESS
 
-END_CHAMFER_ALONG_LENGTH = EstimatedFromProductPhoto.END_CHAMFER_ALONG_LENGTH
-END_CHAMFER_ACROSS_WIDTH = EstimatedFromProductPhoto.END_CHAMFER_ACROSS_WIDTH
-
-RADIATOR_HOLE_X = RADIATOR_HOLE_PITCH / 2
-HALF_LENGTH = (
-    RADIATOR_HOLE_X
-    + RADIATOR_HOLE_DIAMETER / 2
-    + MeasuredOnPurchasedBracket.RADIATOR_HOLE_EDGE_TO_END
+END_CHAMFER_ALONG_LENGTH = (
+    EstimatedFromAquaComputerProductPhoto.END_CHAMFER_ALONG_LENGTH
 )
-TAB_BEND_X = RADIATOR_HOLE_X - EstimatedFromProductPhoto.RADIATOR_HOLE_TO_BEND
+END_CHAMFER_ACROSS_WIDTH = (
+    EstimatedFromAquaComputerProductPhoto.END_CHAMFER_ACROSS_WIDTH
+)
+
+HOLE_TO_END = (
+    RADIATOR_HOLE_DIAMETER / 2 + MeasuredOnAquaComputerBracket.RADIATOR_HOLE_EDGE_TO_END
+)
+RADIATOR_HOLE_X = RADIATOR_HOLE_PITCH / 2
+HALF_LENGTH = RADIATOR_HOLE_X + HOLE_TO_END
+TAB_BEND_X = (
+    RADIATOR_HOLE_X - EstimatedFromAquaComputerProductPhoto.RADIATOR_HOLE_TO_BEND
+)
 BRIDGE_BEND_X = TAB_BEND_X - BRIDGE_RISE / math.tan(BEND_ANGLE)
+BEND_TOP_SHIFT = SHEET_THICKNESS * math.tan(BEND_ANGLE / 2)
+OUTER_BEND_REACH_ALONG_LEG_X = (
+    OUTER_BEND_RADIUS * math.tan(BEND_ANGLE / 2) * math.cos(BEND_ANGLE)
+)
+LEG_SKEW_LOW_X = TAB_BEND_X - OUTER_BEND_REACH_ALONG_LEG_X - BEND_TO_LEG_CORNER
+LEG_SKEW_HIGH_X = (
+    BRIDGE_BEND_X + BEND_TOP_SHIFT + OUTER_BEND_REACH_ALONG_LEG_X + BEND_TO_LEG_CORNER
+)
 TRIM_ALLOWANCE = 1.0
 
 
@@ -63,8 +80,8 @@ def z_hole(
     )
 
 
-def vertex_at(wire: cq.Wire, x: float, z: float) -> cq.Vertex:
-    return min(wire.Vertices(), key=lambda v: math.hypot(v.X - x, v.Z - z))
+def vertex_at(wire: cq.Wire, point: cq.Vector) -> cq.Vertex:
+    return min(wire.Vertices(), key=lambda v: (v.Center() - point).Length)
 
 
 def mirrored(points: list[tuple[float, float]]) -> list[tuple[float, float]]:
@@ -74,11 +91,10 @@ def mirrored(points: list[tuple[float, float]]) -> list[tuple[float, float]]:
 def side_profile() -> cq.Wire:
     t = SHEET_THICKNESS
     end_x = HALF_LENGTH + TRIM_ALLOWANCE
-    top_shift = t * math.tan(BEND_ANGLE / 2)
     tab_bend_underside = (TAB_BEND_X, 0.0)
     bridge_bend_underside = (BRIDGE_BEND_X, BRIDGE_RISE)
-    tab_bend_top = (TAB_BEND_X + top_shift, t)
-    bridge_bend_top = (BRIDGE_BEND_X + top_shift, BRIDGE_RISE + t)
+    tab_bend_top = (TAB_BEND_X + BEND_TOP_SHIFT, t)
+    bridge_bend_top = (BRIDGE_BEND_X + BEND_TOP_SHIFT, BRIDGE_RISE + t)
     underside = [bridge_bend_underside, tab_bend_underside, (end_x, 0.0)]
     top = [(end_x, t), tab_bend_top, bridge_bend_top]
     outline = mirrored(underside) + underside + top + mirrored(top)
@@ -89,47 +105,70 @@ def side_profile() -> cq.Wire:
     ):
         for x, z in corners:
             for x_sign in (1, -1):
-                wire = wire.fillet2D(radius, [vertex_at(wire, x_sign * x, z)])
+                corner = cq.Vector(x_sign * x, 0, z)
+                wire = wire.fillet2D(radius, [vertex_at(wire, corner)])
     return wire
 
 
 def bent_strip() -> cq.Workplane:
     face = cq.Face.makeFromWires(side_profile())
-    half_width = WIDTH / 2 + TRIM_ALLOWANCE
-    strip = cq.Solid.extrudeLinear(face, cq.Vector(0, 2 * half_width, 0)).translate(
-        cq.Vector(0, -half_width, 0)
+    low_y = -WIDTH / 2 - TRIM_ALLOWANCE
+    high_y = RING_HOLE_OFFSET_Y + WIDTH / 2 + TRIM_ALLOWANCE
+    strip = cq.Solid.extrudeLinear(face, cq.Vector(0, high_y - low_y, 0)).translate(
+        cq.Vector(0, low_y, 0)
     )
     return cq.Workplane("XY").newObject([strip])
 
 
+def chamfered_end(end: float) -> list[tuple[float, float]]:
+    half_width = WIDTH / 2
+    return [
+        (end - END_CHAMFER_ALONG_LENGTH, half_width),
+        (end, half_width - END_CHAMFER_ACROSS_WIDTH),
+        (end, -(half_width - END_CHAMFER_ACROSS_WIDTH)),
+        (end - END_CHAMFER_ALONG_LENGTH, -half_width),
+    ]
+
+
 def plan_outline() -> cq.Workplane:
     half_width = WIDTH / 2
-    corner = [
-        (HALF_LENGTH - END_CHAMFER_ALONG_LENGTH, half_width),
-        (HALF_LENGTH, half_width - END_CHAMFER_ACROSS_WIDTH),
+    leg_corners = [
+        (LEG_SKEW_HIGH_X, RING_HOLE_OFFSET_Y + half_width),
+        (LEG_SKEW_LOW_X, half_width),
+        (LEG_SKEW_LOW_X, -half_width),
+        (LEG_SKEW_HIGH_X, RING_HOLE_OFFSET_Y - half_width),
     ]
-    end = corner + [(x, -y) for x, y in reversed(corner)]
-    outline = end + [(-x, -y) for x, y in end]
-    return (
-        cq.Workplane("XY")
-        .polyline(outline)
-        .close()
-        .extrude(BRIDGE_RISE + SHEET_THICKNESS + 2 * TRIM_ALLOWANCE)
-        .translate((0, 0, -TRIM_ALLOWANCE))
-    )
+    plus_x_half = leg_corners[:2] + chamfered_end(HALF_LENGTH) + leg_corners[2:]
+    outline = plus_x_half + [(-x, y) for x, y in reversed(plus_x_half)]
+    wire = cq.Wire.makePolygon([cq.Vector(x, y, 0) for x, y in outline], close=True)
+    for x, y in leg_corners:
+        for x_sign in (1, -1):
+            corner = cq.Vector(x_sign * x, y, 0)
+            wire = wire.fillet2D(LEG_CORNER_RADIUS, [vertex_at(wire, corner)])
+    height = BRIDGE_RISE + SHEET_THICKNESS + 2 * TRIM_ALLOWANCE
+    plan = cq.Solid.extrudeLinear(
+        cq.Face.makeFromWires(wire), cq.Vector(0, 0, height)
+    ).translate(cq.Vector(0, 0, -TRIM_ALLOWANCE))
+    return cq.Workplane("XY").newObject([plan])
 
 
 def ultitube_fixation_ring_mounting_bracket() -> cq.Shape:
-    """Bracket that carries an ULTITUBE fixation ring across a 140 mm fan mounting position.
+    """Bracket that carries an ULTITUBE fixation ring beside a row of 140 mm fan mounting holes.
 
-    The two tabs carry clearance holes on the 140 mm fan mounting hole spacing, and the bridge between them carries the hole for the screw of the fixation ring.
-    The underside of the tabs is z = 0 and the ring hole is on the Z axis.
-    X is the long side of the bracket.
+    The two tabs carry clearance holes on the 140 mm fan mounting hole spacing, and the bridge, which runs parallel to the row of radiator holes on its +Y side, carries the hole for the screw of the fixation ring.
+    The legs between the tabs and the bridge are skewed in their own planes, so that all four bend lines are parallel to the Y axis.
+    The underside of the tabs is z = 0, and the radiator holes are on the X axis at equal distances from the origin.
     """
     body = bent_strip().intersect(plan_outline())
     for x in (-RADIATOR_HOLE_X, RADIATOR_HOLE_X):
         body = body.cut(z_hole(RADIATOR_HOLE_DIAMETER, x, 0, 0, SHEET_THICKNESS))
     body = body.cut(
-        z_hole(RING_HOLE_DIAMETER, 0, 0, BRIDGE_RISE, BRIDGE_RISE + SHEET_THICKNESS)
+        z_hole(
+            RING_HOLE_DIAMETER,
+            RING_HOLE_OFFSET_X,
+            RING_HOLE_OFFSET_Y,
+            BRIDGE_RISE,
+            BRIDGE_RISE + SHEET_THICKNESS,
+        )
     )
     return body.findSolid()
