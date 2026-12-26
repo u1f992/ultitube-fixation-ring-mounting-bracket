@@ -1,6 +1,6 @@
 # ultitube-fixation-ring-mounting-bracket
 
-A bracket that mounts the [Aqua Computer fixation ring for ULTITUBE reservoirs](https://shop.aquacomputer.de/Water-Cooling/Reservoirs-Accessories/Accessories-for-ULTITUBE/Fixation-ring-for-ULTITUBE-reservoirs::3857.html) to a 140 mm fan mounting position, 29 mm above the mounting face, 37 mm beside the row of fan mounting holes and 25 mm from the middle of that row.
+A bracket that mounts the [Aqua Computer fixation ring for ULTITUBE reservoirs](https://shop.aquacomputer.de/Water-Cooling/Reservoirs-Accessories/Accessories-for-ULTITUBE/Fixation-ring-for-ULTITUBE-reservoirs::3857.html) to a 140 mm fan mounting position, 32 mm above the mounting face, 37 mm beside the row of fan mounting holes and 25 mm from the middle of that row.
 
 ```shellsession
 $ uv run ultitube-fixation-ring-mounting-bracket out
