@@ -8,9 +8,9 @@ $ uv run ultitube-fixation-ring-mounting-bracket out
 
 ![ultitube_fixation_ring_mounting_bracket.png](ultitube_fixation_ring_mounting_bracket.png)
 
-The tabs are fastened to two fan mounting holes of the radiator through the 4 mm holes, and the fixation ring is fastened to the bridge through the 3 mm hole. The four bends are parallel to each other, and the legs between them are skewed to reach the bridge.
+The tabs are fastened to two fan mounting holes of the radiator through the 4.5 mm holes, and the fixation ring is fastened to the bridge through the 3.5 mm hole. The four bends are parallel to each other, and the legs between them are skewed to reach the bridge.
 
-The sheet thickness, the strip width, the hole diameters and the distance from the radiator holes to the ends follow measurements of the [Aqua Computer mounting bracket 140 mm fan mount for ULTITUBE fixation ring](https://shop.aquacomputer.de/Water-Cooling/Reservoirs-Accessories/Accessories-for-ULTITUBE/Mounting-bracket-140-mm-fan-mount-for-ULTITUBE-fixation-ring::4260.html). The distance from the radiator holes to the bends and the chamfers of the ends are estimated from its product photo.
+The sheet thickness, the strip width and the distance from the radiator holes to the ends follow measurements of the [Aqua Computer mounting bracket 140 mm fan mount for ULTITUBE fixation ring](https://shop.aquacomputer.de/Water-Cooling/Reservoirs-Accessories/Accessories-for-ULTITUBE/Mounting-bracket-140-mm-fan-mount-for-ULTITUBE-fixation-ring::4260.html), and the holes are 0.5 mm larger in diameter than the holes measured on it. The distance from the radiator holes to the bends and the chamfers of the ends are estimated from its product photo.
 
 ## Development
 
